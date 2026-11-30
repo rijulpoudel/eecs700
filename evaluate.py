@@ -161,20 +161,25 @@ def plot_cmc(curve, path):
 
 
 def plot_roc(far, frr, eer, path):
+    """Log FAR, linear FRR.
+
+    A near-perfect system has FRR = 0 for almost the whole range; on log-log
+    those points cannot be drawn at all and the curve disappears. Log x keeps
+    the small-FAR region readable, linear y keeps the drop to zero visible.
+    """
     plt.figure(figsize=(8, 5))
-    plt.plot(far, frr, label="ROC")
-    plt.scatter([eer], [eer], color="tab:red", zorder=3,
-                label=f"EER = {eer * 100:.2f}%")
-    # log x: at low EER the interesting part of the curve lives below FAR=0.01
-    plt.xscale("log")
-    plt.yscale("log")
-    plt.xlim(left=max(far[far > 0].min(), 1e-5), right=1)
-    plt.ylim(bottom=max(frr[frr > 0].min(), 1e-5), top=1)
-    plt.xlabel("false accept rate (FAR)")
+    plt.semilogx(far[far > 0], frr[far > 0], label="ROC")
+    plt.scatter([eer], [eer], color="tab:red", zorder=3, s=40,
+                label=f"EER = {eer:.2e} ({eer * 100:.5f}%)")
+    plt.annotate(f"EER {eer:.1e}", (eer, eer), textcoords="offset points",
+                 xytext=(12, 18), arrowprops=dict(arrowstyle="->", lw=0.8))
+    plt.xlim(left=max(far[far > 0].min(), 1e-7), right=1)
+    plt.ylim(-0.02, 1.02)
+    plt.xlabel("false accept rate (FAR, log scale)")
     plt.ylabel("false reject rate (FRR)")
     plt.title("ROC: FAR vs FRR")
     plt.grid(alpha=0.3, which="both")
-    plt.legend()
+    plt.legend(loc="center right")
     plt.tight_layout()
     plt.savefig(path, dpi=150)
     plt.close()
