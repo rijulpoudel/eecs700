@@ -64,7 +64,20 @@ def main():
     d_prime = evaluate.decidability(genuine, impostor)
     assert d_prime > 3, f"d' unexpectedly low: {d_prime}"
 
-    print(f"ok: {len(probes)} probes x {n_subjects} gallery, d'={d_prime:.2f}")
+    # 5. CMC: near-copy probes must be found at rank 1, curve non-decreasing
+    cmc = evaluate.cmc_curve(A, p_ids, g_ids)
+    assert cmc[0] == 1.0, f"rank-1 should be perfect on this toy data: {cmc[0]}"
+    assert len(cmc) == n_subjects
+    assert np.all(np.diff(cmc) >= 0), "CMC must be non-decreasing"
+
+    # 6. ROC/EER: clean separation means a very small EER
+    _, far, frr = evaluate.roc_curve(genuine, impostor)
+    assert np.all(np.diff(far) >= 0) and np.all(np.diff(frr) <= 0)
+    eer = evaluate.equal_error_rate(far, frr)
+    assert 0 <= eer < 0.01, f"EER too high on toy data: {eer}"
+
+    print(f"ok: {len(probes)} probes x {n_subjects} gallery, "
+          f"d'={d_prime:.2f}, rank-1={cmc[0]:.2f}, EER={eer:.4f}")
 
 
 if __name__ == "__main__":

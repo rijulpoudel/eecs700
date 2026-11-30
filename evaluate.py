@@ -86,11 +86,95 @@ def plot_distributions(genuine, impostor, path):
     plt.close()
 
 
+def cmc_curve(A, probe_ids, gallery_ids):
+    """Cumulative match characteristic: fraction of probes correct within rank r.
+
+    Ties in integer Hamming distance are broken by argsort order, the usual
+    convention for this kind of report.
+    """
+    order = np.argsort(A, axis=1, kind="stable")
+    own = gallery_ids[None, :] == probe_ids[:, None]
+    # position of the probe's own subject in its sorted row, 0-based
+    ranks = np.argmax(np.take_along_axis(own, order, axis=1), axis=1)
+    ranks = np.sort(ranks)
+    n = len(ranks)
+    curve = np.empty(len(gallery_ids))
+    curve[:] = 1.0
+    # curve[r] = share of probes with rank <= r
+    for r in range(len(gallery_ids)):
+        curve[r] = np.searchsorted(ranks, r, side="right") / n
+    return curve
+
+
+def roc_curve(genuine, impostor):
+    """FAR vs FRR over every observed distance threshold (accept if d <= t)."""
+    thresholds = np.unique(np.concatenate([genuine, impostor]))
+    g, i = np.sort(genuine), np.sort(impostor)
+    far = np.searchsorted(i, thresholds, side="right") / len(i)
+    frr = 1 - np.searchsorted(g, thresholds, side="right") / len(g)
+    return thresholds, far, frr
+
+
+def equal_error_rate(far, frr):
+    """EER by linear interpolation on the FAR/FRR crossing."""
+    idx = np.argmin(np.abs(far - frr))
+    if idx == 0 or idx == len(far) - 1:
+        return float((far[idx] + frr[idx]) / 2)
+    # crossing sits between idx-1 and idx when the sign of (far - frr) flips
+    x0, x1 = far[idx - 1], far[idx]
+    y0, y1 = frr[idx - 1], frr[idx]
+    if x1 == x0:
+        return float((y0 + y1) / 2)
+    t = (x0 - y0) / ((x1 - x0) - (y1 - y0))  # solve far(t) = frr(t)
+    return float(y0 + t * (y1 - y0))
+
+
+def plot_cmc(curve, path):
+    rank1 = curve[0]
+    best = curve.max()
+    first_max = int(np.argmax(curve == best))
+    plt.figure(figsize=(8, 5))
+    plt.plot(np.arange(1, len(curve) + 1), curve * 100, marker=".")
+    plt.axhline(best * 100, ls="--", lw=0.8, color="gray")
+    plt.scatter([1], [rank1 * 100], color="tab:red", zorder=3,
+                label=f"rank-1 = {rank1 * 100:.2f}%")
+    plt.xlim(1, len(curve))
+    plt.ylim(0, 100)
+    plt.xlabel("rank r")
+    plt.ylabel("identification rate (%)")
+    plt.title(f"CMC curve (max {best * 100:.2f}% at rank {first_max + 1})")
+    plt.grid(alpha=0.3)
+    plt.legend()
+    plt.tight_layout()
+    plt.savefig(path, dpi=150)
+    plt.close()
+
+
+def plot_roc(far, frr, eer, path):
+    plt.figure(figsize=(8, 5))
+    plt.plot(far, frr, label="ROC")
+    plt.scatter([eer], [eer], color="tab:red", zorder=3,
+                label=f"EER = {eer * 100:.2f}%")
+    # log x: at low EER the interesting part of the curve lives below FAR=0.01
+    plt.xscale("log")
+    plt.yscale("log")
+    plt.xlim(left=max(far[far > 0].min(), 1e-5), right=1)
+    plt.ylim(bottom=max(frr[frr > 0].min(), 1e-5), top=1)
+    plt.xlabel("false accept rate (FAR)")
+    plt.ylabel("false reject rate (FRR)")
+    plt.title("ROC: FAR vs FRR")
+    plt.grid(alpha=0.3, which="both")
+    plt.legend()
+    plt.tight_layout()
+    plt.savefig(path, dpi=150)
+    plt.close()
+
+
 def main():
     OUT.mkdir(exist_ok=True)
 
     gallery_ids, _, gallery = load_templates(GALLERY_CSV)
-    probe_ids, probe_samples, probes = load_templates(PROBE_CSV)
+    probe_ids, _, probes = load_templates(PROBE_CSV)
     print(f"gallery {gallery.shape}, probes {probes.shape} "
           f"({probes.shape[1]}-bit templates)")
 
@@ -104,6 +188,13 @@ def main():
     d_prime = decidability(genuine, impostor)
     plot_distributions(genuine, impostor, OUT / "distributions.png")
 
+    cmc = cmc_curve(A, probe_ids, gallery_ids)
+    plot_cmc(cmc, OUT / "cmc.png")
+
+    thresholds, far, frr = roc_curve(genuine, impostor)
+    eer = equal_error_rate(far, frr)
+    plot_roc(far, frr, eer, OUT / "roc.png")
+
     metrics = {
         "n_probes": int(A.shape[0]),
         "n_gallery": int(A.shape[1]),
@@ -113,6 +204,10 @@ def main():
         "impostor_mean": float(impostor.mean()),
         "impostor_std": float(impostor.std()),
         "d_prime": float(d_prime),
+        "rank1_accuracy": float(cmc[0]),
+        "max_accuracy": float(cmc.max()),
+        "rank_at_max_accuracy": int(np.argmax(cmc == cmc.max())) + 1,
+        "eer": eer,
     }
     (OUT / "metrics.json").write_text(json.dumps(metrics, indent=2) + "\n")
     print(json.dumps(metrics, indent=2))
