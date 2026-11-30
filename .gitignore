@@ -1,7 +1,12 @@
 .venv/
 .vscode/
 __pycache__/
+.DS_Store
 
-GallerySet/
-ProbeSet/
-*.csvartifacts/
+# dataset (unzipped from the course rars) and generated templates
+GallerySet
+ProbeSet
+*.csv
+
+# regenerable evaluation outputs
+artifacts/
