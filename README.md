@@ -3,6 +3,7 @@
 ## Contributors
 
 - Mariska - Worked on the presentation
+- Samantha - Worked on the presentation
 - Matthew - Part I Task 1 (binary templates via InsightFace buffalo_l)
 - Rijul - Part I Tasks 2-6 (score matrix, distributions, d', CMC, ROC)
 
