@@ -49,8 +49,9 @@ def hamming_matrix(probes, gallery):
         raise ValueError(
             f"template lengths differ: {probes.shape[1]} vs {gallery.shape[1]} bits"
         )
-    p = probes.astype(np.float32)
-    g = gallery.astype(np.float32)
+    # float64: every partial sum is an integer <= bits, so results are exact
+    p = probes.astype(np.float64)
+    g = gallery.astype(np.float64)
     return p @ (1 - g).T + (1 - p) @ g.T
 
 
@@ -89,20 +90,22 @@ def plot_distributions(genuine, impostor, path):
 def cmc_curve(A, probe_ids, gallery_ids):
     """Cumulative match characteristic: fraction of probes correct within rank r.
 
-    Ties in integer Hamming distance are broken by argsort order, the usual
-    convention for this kind of report.
+    Rank uses the strict convention: rank = 1 + number of galleries strictly
+    closer than the probe's own gallery. Ties count against the probe, so the
+    result does not depend on gallery file order. Report this number; an
+    argsort-based rank is optimistic and shifts with row order.
     """
-    order = np.argsort(A, axis=1, kind="stable")
     own = gallery_ids[None, :] == probe_ids[:, None]
-    # position of the probe's own subject in its sorted row, 0-based
-    ranks = np.argmax(np.take_along_axis(own, order, axis=1), axis=1)
-    ranks = np.sort(ranks)
+    if not own.any(axis=1).all():
+        missing = np.unique(probe_ids[~own.any(axis=1)])[:5]
+        raise ValueError(f"probe subjects missing from gallery: {missing}")
+    own_d = A[np.arange(len(A)), own.argmax(axis=1)]
+    ranks = np.sort(1 + (A < own_d[:, None]).sum(axis=1))
     n = len(ranks)
-    curve = np.empty(len(gallery_ids))
-    curve[:] = 1.0
-    # curve[r] = share of probes with rank <= r
-    for r in range(len(gallery_ids)):
-        curve[r] = np.searchsorted(ranks, r, side="right") / n
+    curve = np.array(
+        [np.searchsorted(ranks, r, side="right") / n
+         for r in range(1, len(gallery_ids) + 1)]
+    )
     return curve
 
 
@@ -116,17 +119,24 @@ def roc_curve(genuine, impostor):
 
 
 def equal_error_rate(far, frr):
-    """EER by linear interpolation on the FAR/FRR crossing."""
-    idx = np.argmin(np.abs(far - frr))
-    if idx == 0 or idx == len(far) - 1:
+    """EER by linear interpolation on the FAR/FRR crossing.
+
+    far - frr is non-decreasing in threshold, so the crossing sits between the
+    nearest point and its left neighbour when far >= frr there, otherwise
+    between the nearest point and its right neighbour.
+    """
+    diff = far - frr
+    idx = int(np.argmin(np.abs(diff)))
+    j = idx if diff[idx] >= 0 else idx + 1
+    if j == 0 or j >= len(far):
         return float((far[idx] + frr[idx]) / 2)
-    # crossing sits between idx-1 and idx when the sign of (far - frr) flips
-    x0, x1 = far[idx - 1], far[idx]
-    y0, y1 = frr[idx - 1], frr[idx]
-    if x1 == x0:
+    x0, x1 = far[j - 1], far[j]
+    y0, y1 = frr[j - 1], frr[j]
+    denom = (x1 - x0) - (y1 - y0)
+    if denom == 0:
         return float((y0 + y1) / 2)
-    t = (x0 - y0) / ((x1 - x0) - (y1 - y0))  # solve far(t) = frr(t)
-    return float(y0 + t * (y1 - y0))
+    s = min(max((y0 - x0) / denom, 0.0), 1.0)
+    return float(y0 + s * (y1 - y0))
 
 
 def plot_cmc(curve, path):
@@ -181,6 +191,8 @@ def main():
     A = hamming_matrix(probes, gallery)
     np.save(OUT / "score_matrix.npy", A)
     print(f"score matrix {A.shape}")
+    if A.shape != (3976, 994):
+        print(f"WARNING: expected (3976, 994), got {A.shape}")
 
     genuine, impostor = split_scores(A, probe_ids, gallery_ids)
     print(f"genuine pairs {len(genuine):,}, impostor pairs {len(impostor):,}")

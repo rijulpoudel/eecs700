@@ -76,6 +76,19 @@ def main():
     eer = evaluate.equal_error_rate(far, frr)
     assert 0 <= eer < 0.01, f"EER too high on toy data: {eer}"
 
+    # 7. EER interpolation on a known crossing -> 0.115 exactly
+    eer_case = evaluate.equal_error_rate(np.array([0.10, 0.12]),
+                                         np.array([0.13, 0.11]))
+    assert abs(eer_case - 0.115) < 1e-9, f"EER interpolation wrong: {eer_case}"
+
+    # 8. a probe whose subject is not in the gallery must fail loudly, not rank 1
+    try:
+        evaluate.cmc_curve(A, np.array(["nope"] + list(p_ids[1:])), g_ids)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("missing gallery subject was not rejected")
+
     print(f"ok: {len(probes)} probes x {n_subjects} gallery, "
           f"d'={d_prime:.2f}, rank-1={cmc[0]:.2f}, EER={eer:.4f}")
 
