@@ -19,8 +19,8 @@ Put the unzipped `GallerySet/` and `ProbeSet/` next to the scripts.
 ## Run
 
 ```
-python3 script.py     # Task 1: GallerySet_binary.csv, ProbeSet_binary.csv
-python3 evaluate.py   # Tasks 2-6: artifacts/{score_matrix.npy,*.png,metrics.json}
+python3 script.py          # Task 1: GallerySet_binary.csv, ProbeSet_binary.csv
+python3 evaluate.py        # Tasks 2-6: artifacts/{score_matrix.npy,*.png,metrics.json}
 python3 test_evaluate.py   # sanity checks, no dataset needed
 ```
 
