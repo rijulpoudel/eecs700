@@ -8,5 +8,8 @@ GallerySet
 ProbeSet
 *.csv
 
-# regenerable evaluation outputs
-artifacts/
+# regenerable outputs; the figures and metrics are committed for the slides
+artifacts/*
+!artifacts/*.png
+!artifacts/metrics.json
+.cache/
