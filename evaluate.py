@@ -68,7 +68,8 @@ def decidability(genuine, impostor):
     )
 
 
-def plot_distributions(genuine, impostor, path):
+def plot_distributions(genuine, impostor, path,
+                       title="Genuine vs impostor score distributions"):
     """Densities, not counts: the two score sets differ in size by ~1000x."""
     plt.figure(figsize=(8, 5))
     bins = 60
@@ -80,7 +81,7 @@ def plot_distributions(genuine, impostor, path):
              label=f"impostor (n={len(impostor):,})")
     plt.xlabel("Hamming distance")
     plt.ylabel("probability density")
-    plt.title("Genuine vs impostor score distributions")
+    plt.title(title)
     plt.legend()
     plt.tight_layout()
     plt.savefig(path, dpi=150)
@@ -185,11 +186,40 @@ def plot_roc(far, frr, eer, path):
     plt.close()
 
 
+CONDITIONS = {"img2": "noisy", "img3": "profile", "img4": "blurry", "img5": "occluded"}
+
+
+def per_condition(probe_ids, probe_samples, probes, gallery_ids, gallery):
+    """Q7: split probes by sample label, repeat Tasks 2-4 for each condition.
+
+    Returns {condition: d'}, writing a 994 x 994 score matrix and a
+    distribution plot per condition into artifacts/.
+    """
+    results = {}
+    for sample, name in CONDITIONS.items():
+        mask = probe_samples == sample
+        ids, bits = probe_ids[mask], probes[mask]
+        A = hamming_matrix(bits, gallery)
+        if A.shape != (len(gallery_ids), len(gallery_ids)):
+            print(f"WARNING: {name} matrix is {A.shape}, expected square")
+        np.save(OUT / f"score_matrix_{name}.npy", A)
+        g, i = split_scores(A, ids, gallery_ids)
+        plot_distributions(g, i, OUT / f"distributions_{name}.png",
+                           title=f"{name} probes: genuine vs impostor")
+        results[name] = {
+            "n_probes": int(mask.sum()),
+            "genuine_mean": float(g.mean()),
+            "impostor_mean": float(i.mean()),
+            "d_prime": float(decidability(g, i)),
+        }
+    return results
+
+
 def main():
     OUT.mkdir(exist_ok=True)
 
     gallery_ids, _, gallery = load_templates(GALLERY_CSV)
-    probe_ids, _, probes = load_templates(PROBE_CSV)
+    probe_ids, probe_samples, probes = load_templates(PROBE_CSV)
     print(f"gallery {gallery.shape}, probes {probes.shape} "
           f"({probes.shape[1]}-bit templates)")
 
@@ -225,6 +255,8 @@ def main():
         "max_accuracy": float(cmc.max()),
         "rank_at_max_accuracy": int(np.argmax(cmc == cmc.max())) + 1,
         "eer": eer,
+        "per_condition": per_condition(probe_ids, probe_samples, probes,
+                                       gallery_ids, gallery),
     }
     (OUT / "metrics.json").write_text(json.dumps(metrics, indent=2) + "\n")
     print(json.dumps(metrics, indent=2))
