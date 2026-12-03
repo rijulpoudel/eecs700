@@ -12,4 +12,8 @@ ProbeSet
 artifacts/*
 !artifacts/*.png
 !artifacts/metrics.json
+!artifacts/mirror/
+artifacts/mirror/*
+!artifacts/mirror/*.png
+!artifacts/mirror/metrics.json
 .cache/

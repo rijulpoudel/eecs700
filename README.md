@@ -23,7 +23,7 @@ pip install -r requirements.txt
 
 Put the unzipped `GallerySet/` and `ProbeSet/` next to the scripts.
 
-## Run
+## Baseline
 
 ```
 python3 script.py          # Task 1: GallerySet_binary.csv, ProbeSet_binary.csv
@@ -60,6 +60,9 @@ On the full class dataset (3,976 probes by 994 gallery entries), pooled d′
 rose from 7.18 to 7.67. The 4,096-bit code crosses the Q6 cutoff of 7.6.
 Rank-1 was 100% on the supplied probes. Profile remained the weakest condition:
 its d′ reached 8.42 versus 7.56 in the baseline, short of the bonus gain.
+
+[Mirror plots and metrics](artifacts/mirror/) go with the 4,096-bit CSVs.
+The files at the top of `artifacts/` are from the 512-bit baseline.
 
 The projection length was selected on the class dataset. Report the comparison
 on that dataset only. If the group adopts this version, use `mirror_templates.py`
