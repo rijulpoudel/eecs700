@@ -1,6 +1,6 @@
-"""EECS 700 - Part I, Tasks 2-4: score matrix, distributions, decidability.
+"""EECS 700 - score and evaluate the 4,096-bit mirror templates.
 
-Reads the binary-template CSVs produced by script.py:
+Reads the binary-template CSVs produced by mirror_templates.py:
     GallerySet_binary.csv   id,sample,template
     ProbeSet_binary.csv     id,sample,template
 
@@ -19,6 +19,8 @@ import matplotlib
 matplotlib.use("Agg")  # headless: no display needed on the lab machine
 import matplotlib.pyplot as plt
 import numpy as np
+
+from mirror_templates import BITS, validate_labels
 
 GALLERY_CSV = "GallerySet_binary.csv"
 PROBE_CSV = "ProbeSet_binary.csv"
@@ -42,8 +44,8 @@ def load_templates(csv_path):
 def hamming_matrix(probes, gallery):
     """Every probe vs every gallery, Hamming distance.
 
-    XOR-sum done as two matrix products so we never materialise the
-    (n_probe, n_gallery, bits) tensor - that would be 2 GB for this dataset.
+    XOR-sum uses two matrix products to avoid allocating the full
+    (n_probe, n_gallery, bits) tensor.
     """
     if probes.shape[1] != gallery.shape[1]:
         raise ValueError(
@@ -91,10 +93,9 @@ def plot_distributions(genuine, impostor, path,
 def cmc_curve(A, probe_ids, gallery_ids):
     """Cumulative match characteristic: fraction of probes correct within rank r.
 
-    Rank uses the strict convention: rank = 1 + number of galleries strictly
-    closer than the probe's own gallery. Ties count against the probe, so the
-    result does not depend on gallery file order. Report this number; an
-    argsort-based rank is optimistic and shifts with row order.
+    Rank is 1 plus the number of gallery entries strictly closer than the
+    genuine match. Equal distances share the best rank in the tie, independent
+    of gallery file order.
     """
     own = gallery_ids[None, :] == probe_ids[:, None]
     if not own.any(axis=1).all():
@@ -216,18 +217,18 @@ def per_condition(probe_ids, probe_samples, probes, gallery_ids, gallery):
 
 
 def main():
-    OUT.mkdir(exist_ok=True)
-
-    gallery_ids, _, gallery = load_templates(GALLERY_CSV)
+    gallery_ids, gallery_samples, gallery = load_templates(GALLERY_CSV)
     probe_ids, probe_samples, probes = load_templates(PROBE_CSV)
+    if any(bits.ndim != 2 or bits.shape[1] != BITS for bits in (gallery, probes)):
+        raise SystemExit(f"Expected {BITS}-bit mirror templates in both CSVs. Run mirror_templates.py first.")
+    validate_labels(list(zip(gallery_ids, gallery_samples)), list(zip(probe_ids, probe_samples)))
+    OUT.mkdir(exist_ok=True)
     print(f"gallery {gallery.shape}, probes {probes.shape} "
           f"({probes.shape[1]}-bit templates)")
 
     A = hamming_matrix(probes, gallery)
     np.save(OUT / "score_matrix.npy", A)
     print(f"score matrix {A.shape}")
-    if A.shape != (3976, 994):
-        print(f"WARNING: expected (3976, 994), got {A.shape}")
 
     genuine, impostor = split_scores(A, probe_ids, gallery_ids)
     print(f"genuine pairs {len(genuine):,}, impostor pairs {len(impostor):,}")

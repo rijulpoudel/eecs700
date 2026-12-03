@@ -3,6 +3,7 @@
 import csv
 import tempfile
 from pathlib import Path
+from unittest.mock import patch
 
 import numpy as np
 
@@ -52,6 +53,15 @@ def main():
                   ["img2"] * len(probes), probes)
         g_ids, _, g_bits = evaluate.load_templates(d / "g.csv")
         p_ids, _, p_bits = evaluate.load_templates(d / "p.csv")
+        with patch.multiple(evaluate, GALLERY_CSV=d / "g.csv", PROBE_CSV=d / "p.csv",
+                            OUT=d / "artifacts"):
+            try:
+                evaluate.main()
+            except SystemExit as error:
+                assert "4096-bit mirror templates" in str(error)
+            else:
+                raise AssertionError("submission CLI accepted non-mirror templates")
+        assert not (d / "artifacts").exists()
     assert np.array_equal(g_bits, gallery) and np.array_equal(p_bits, probes)
 
     # 3. genuine/impostor split: one genuine gallery per probe, rest impostor

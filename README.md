@@ -1,4 +1,6 @@
-# eecs700
+# EECS 700
+
+This is the mirror-only submission workflow. It produces **4,096-bit templates** and scored **d′ = 7.67** on the full class dataset.
 
 ## Contributors
 
@@ -7,69 +9,50 @@
 - Matthew - Part I Task 1 (binary templates via InsightFace buffalo_l)
 - Rijul - Part I Tasks 2-6 (score matrix, distributions, d', CMC, ROC)
 
-## Setup
+## Run
 
-### On Linux/Mac
-```
-python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-```
+Use Python 3.11. Create a virtual environment with `python -m venv .venv`.
+Activate it with `source .venv/bin/activate` on macOS or Linux, or
+`.venv\Scripts\Activate.ps1` in Windows PowerShell.
 
-### On Windows
-```
-python -m venv .venv && source .venv/Scripts/activate
-pip install -r requirements.txt
-```
-
-Put the unzipped `GallerySet/` and `ProbeSet/` next to the scripts.
-
-## Baseline
-
-```
-python3 script.py          # Task 1: GallerySet_binary.csv, ProbeSet_binary.csv
-python3 evaluate.py        # Tasks 2-6: artifacts/{score_matrix.npy,*.png,metrics.json}
-python3 test_evaluate.py   # sanity checks, no dataset needed
-```
-
-`evaluate.py` prints and writes to `artifacts/metrics.json`: score-matrix shape,
-genuine/impostor means and stds, `d_prime`, rank-1 accuracy, max accuracy and
-the rank it is first reached at, and EER.
-
-## Mirror
-
-`mirror_templates.py` uses the same pretrained `buffalo_l` model. It extracts a
-512-D embedding from the image and its horizontal flip, then averages them.[1]
-The sign of each of 4,096 fixed Gaussian projections gives one bit.[2] Gallery
-and probe use the same seed (`700`) and sign cutoff (`0`). Encoding uses no
-subject labels. `evaluate.py` still counts ordinary Hamming mismatches.
-
-From the repo root with the environment active:
+Put the extracted `GallerySet/` and `ProbeSet/` next to `mirror_templates.py`.
+Run these commands from the repo root:
 
 ```sh
-python mirror_templates.py --out artifacts/dprime-mirror-repro
-cd artifacts/dprime-mirror-repro
+python -m pip install -r requirements.txt
+python mirror_templates.py --out artifacts/mirror-run
+cd artifacts/mirror-run
 python ../../evaluate.py
 ```
 
-Use a new output folder. This run needs two model passes per image and leaves
-both baseline CSVs and the baseline plots alone. The two new CSVs are in the
-output folder, with `artifacts/metrics.json` and the plots one level below them.
-Run `python test_mirror_templates.py` from the repo root for the no-data check.
+Use a new output folder each time. `--data-root` can point to a different folder
+that contains both datasets. The first extraction may need to download the
+pretrained `buffalo_l` weights.
 
-On the full class dataset (3,976 probes by 994 gallery entries), pooled d′
-rose from 7.18 to 7.67. The 4,096-bit code crosses the Q6 cutoff of 7.6.
-Rank-1 was 100% on the supplied probes. Profile remained the weakest condition:
-its d′ reached 8.42 versus 7.56 in the baseline, short of the bonus gain.
+The two generated CSVs are in `artifacts/mirror-run/`. The plots, score matrices
+and metrics are in its `artifacts/` subfolder. From the repo root, run
+`python test_mirror_templates.py` and `python test_evaluate.py` to test without the images.
 
-[Mirror plots and metrics](artifacts/mirror/) go with the 4,096-bit CSVs.
-The files at the top of `artifacts/` are from the 512-bit baseline.
+## Submission
 
-The projection length was selected on the class dataset. Report the comparison
-on that dataset only. If the group adopts this version, use `mirror_templates.py`
-in place of `script.py` for the submission. Use the matching CSVs and plots
-throughout the slides, and state the 4,096-bit template length in Q2.
+Use [`artifacts/mirror/`](artifacts/mirror/) for the slide plots and metrics.
+The full set gave 100% rank-1 and an interpolated EER of 0.00020%. Profile was
+the weakest condition, at d′ = 8.42. We did not claim the bonus.
 
-Hermes helped write and test this variant. GLM-5.3 reviewed the experiment design.
+Submit `mirror_templates.py`, `face_model.py`, `evaluate.py` and the two matching
+4,096-bit CSVs. Add the final PPTX and its PDF export. The repo does not include
+subject-level data or the template CSVs.
+
+## Method
+
+The same pretrained model extracts a 512-number embedding from the original
+photo and its horizontal flip. The code averages the two embeddings.[1] The
+sign of each of 4,096 fixed Gaussian projections gives one bit.[2] Gallery
+and probe use the same seed (`700`) and sign cutoff (`0`). The code compares
+templates with ordinary Hamming distance. We chose the bit count on the class
+data, so the reported gains apply to that dataset.
+
+Hermes helped write and test this method. GLM-5.3 reviewed the experiment design.
 The gallery-covariance variant was dropped after it scored below the baseline on
 identities left out of calibration.
 
