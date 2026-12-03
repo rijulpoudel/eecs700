@@ -10,8 +10,6 @@ ProbeSet
 
 # regenerable outputs; the figures and metrics are committed for the slides
 artifacts/*
-!artifacts/*.png
-!artifacts/metrics.json
 !artifacts/mirror/
 artifacts/mirror/*
 !artifacts/mirror/*.png
