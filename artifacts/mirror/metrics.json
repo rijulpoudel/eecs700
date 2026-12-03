@@ -1,0 +1,40 @@
+{
+  "n_probes": 3976,
+  "n_gallery": 994,
+  "bits": 4096,
+  "genuine_mean": 523.444416498994,
+  "genuine_std": 265.6900509012315,
+  "impostor_mean": 2035.3629002109333,
+  "impostor_std": 84.72214073118357,
+  "d_prime": 7.667256517848443,
+  "rank1_accuracy": 1.0,
+  "max_accuracy": 1.0,
+  "rank_at_max_accuracy": 1,
+  "eer": 2.024217741053967e-06,
+  "per_condition": {
+    "noisy": {
+      "n_probes": 994,
+      "genuine_mean": 558.9939637826961,
+      "impostor_mean": 2034.2775261842962,
+      "d_prime": 10.90486431239343
+    },
+    "profile": {
+      "n_probes": 994,
+      "genuine_mean": 873.7374245472837,
+      "impostor_mean": 2036.4448108591123,
+      "d_prime": 8.419253022859479
+    },
+    "blurry": {
+      "n_probes": 994,
+      "genuine_mean": 327.01307847082495,
+      "impostor_mean": 2036.0892150485997,
+      "d_prime": 20.233048722266204
+    },
+    "occluded": {
+      "n_probes": 994,
+      "genuine_mean": 334.03319919517105,
+      "impostor_mean": 2034.6400487517249,
+      "d_prime": 15.647749140249111
+    }
+  }
+}
